@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>A message for you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,500&family=Poppins:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#4a3836;--rose:#aa2858;--paper:#fbf6ec}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(circle at 20% 10%,#f6dfe4 0,transparent 45%),radial-gradient(circle at 85% 90%,#dfe8f3 0,transparent 45%),var(--paper);color:var(--ink);font-family:Poppins,system-ui,sans-serif}
+.card{width:min(560px,100%);background:#fffdf8;border:1px solid #ecd9dc;border-radius:24px;padding:36px 28px;box-shadow:0 14px 40px rgba(170,40,88,.12);text-align:center}
+h1{margin:0 0 20px;font:italic 500 clamp(30px,8vw,42px)/1.2 Lora,serif;color:var(--rose)}
+#msg{white-space:pre-wrap;text-align:left;font-size:18px;line-height:1.75;margin:0}
+.meta{margin-top:24px;font-size:13px;color:#7a6663}
+#ack{margin-top:22px;min-height:48px;padding:0 28px;border:0;border-radius:999px;background:var(--rose);color:#fff;font:500 16px Poppins,system-ui,sans-serif;cursor:pointer}
+#ack:hover{background:#8f1f49}#ack:focus-visible{outline:3px solid #f3b6c8;outline-offset:3px}
+.hearts{font-size:28px;margin-bottom:8px}
+.fade{animation:f .8s ease both}@keyframes f{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none}}
+</style>
+</head>
+<body>
+<main class="card fade">
+  <div class="hearts" aria-hidden="true">💕💖❤️</div>
+  <h1 id="title"></h1>
+  <p id="msg"></p>
+  <div class="meta" id="meta"></div>
+  <button id="ack" type="button" hidden>I read it 💕</button>
+  <div class="meta" id="thanks" role="status" aria-live="polite"></div>
+</main>
+<script>
+// ===== EDIT YOUR WORDS HERE (the main message itself lives in message.json) =====
+const WORDS={
+  loadingTitle:'Loading your message…',
+  fallbackTitle:'Hi love 💕',                       // shown only if the message cannot load
+  fallbackText:'Could not load the message right now. Please check your internet and scan again.',
+  readButton:'I read it 💕',
+  sentText:'Sent 💕'
+};
+// ================================================================================
+(async()=>{
+  const ack=document.getElementById('ack'),thanks=document.getElementById('thanks');
+  const t=document.getElementById('title'),m=document.getElementById('msg'),meta=document.getElementById('meta');
+  t.textContent=WORDS.loadingTitle; ack.textContent=WORDS.readButton;
+  try{
+    // cache-busting so she always sees the newest message
+    const r=await fetch('message.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw 0;
+    const d=await r.json();
+    t.textContent=d.title||'A message for you';
+    m.textContent=d.message||'';
+    meta.textContent=d.updated?'Updated '+new Date(d.updated+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):'';
+    notify(d);
+  }catch(e){
+    t.textContent=WORDS.fallbackTitle;
+    m.textContent=WORDS.fallbackText;
+  }
+})();
+
+// ---- "she opened it" alert (push notification to your phone via ntfy.sh) ----
+// Add ?me to the link when YOU test, so your own visits are not counted.
+function send(topic,text,tag,title,prio){
+  return fetch('https://ntfy.sh/'+encodeURIComponent(topic),{method:'POST',body:text,
+    headers:{'Title':title,'Tags':tag,'Priority':prio},keepalive:true}).catch(()=>{});
+}
+function notify(d){
+  if(!d.ntfy_topic||/[?&]me\b/.test(location.search))return;
+  const ack=document.getElementById('ack'),thanks=document.getElementById('thanks');
+  const key='seen-'+d.id; let seen=null;
+  try{seen=localStorage.getItem(key)}catch(e){}
+  const when=new Date().toLocaleString();
+  // one alert per message per phone (re-opening the same message will not spam you)
+  if(!seen){send(d.ntfy_topic,'ALERT 1: Opened, NOT confirmed yet. Message #'+d.id+' opened at '+when,'eyes','1 - Opened, not confirmed','default');try{localStorage.setItem(key,'1')}catch(e){}}
+  const acked=(()=>{try{return localStorage.getItem('ack-'+d.id)}catch(e){return null}})();
+  if(acked){thanks.textContent=WORDS.sentText;return}
+  ack.hidden=false;
+  ack.onclick=()=>{send(d.ntfy_topic,'ALERT 2: She READ it and CONFIRMED. Message #'+d.id+' confirmed at '+new Date().toLocaleString()+'. You can send a new message now.','white_check_mark,heart','2 - Read and confirmed','high');
+    try{localStorage.setItem('ack-'+d.id,'1')}catch(e){} ack.hidden=true; thanks.textContent=WORDS.sentText;};
+}
+</script>
+</body>
+</html>
