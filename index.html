@@ -63,8 +63,12 @@ const WORDS={
 // ---- "she opened it" alert (push notification to your phone via ntfy.sh) ----
 // Add ?me to the link when YOU test, so your own visits are not counted.
 function send(topic,text,tag,title,prio){
-  return fetch('https://ntfy.sh/'+encodeURIComponent(topic),{method:'POST',body:text,
-    headers:{'Title':title,'Tags':tag,'Priority':prio},keepalive:true}).catch(()=>{});
+  // title/tags/priority go in the URL (not headers) so this is a "simple" request:
+  // no CORS pre-flight, which some phone browsers block
+  const q='?title='+encodeURIComponent(title)+'&tags='+encodeURIComponent(tag)+'&priority='+encodeURIComponent(prio);
+  return fetch('https://ntfy.sh/'+encodeURIComponent(topic)+q,{method:'POST',body:text})
+    .then(r=>{if(!r.ok)console.warn('ntfy error',r.status);return r})
+    .catch(e=>console.warn('ntfy failed',e));
 }
 function notify(d){
   if(!d.ntfy_topic||/[?&]me\b/.test(location.search))return;
